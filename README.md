@@ -4,9 +4,9 @@ RAGScope is an observable RAG workbench for comparing keyword, vector, and
 hybrid retrieval. It exposes the evidence behind every answer and measures
 retrieval quality instead of hiding the pipeline behind a chat box.
 
-## Day 1 — milestone 1
+## Day 1 milestones
 
-The first milestone contains the document-processing foundation:
+### Milestone 1: document processing
 
 - PDF, TXT, and Markdown ingestion
 - safe file validation and useful extraction errors
@@ -15,8 +15,16 @@ The first milestone contains the document-processing foundation:
 - stable document and chunk identifiers
 - automated ingestion and chunking tests
 
-Retrieval, evaluation, and the Streamlit interface are intentionally added in
-separate commits.
+### Milestone 2: retrieval and metrics
+
+- BM25 keyword retrieval
+- OpenAI vector embeddings with cosine similarity
+- hybrid retrieval using Reciprocal Rank Fusion
+- lazy vector indexing so keyword-only searches make no API call
+- Hit@K, Precision@K, Recall@K, MRR, and nDCG@K
+- retrieval latency and component-score diagnostics
+
+The Streamlit interface is intentionally added in a separate commit.
 
 ## Local setup
 
@@ -35,9 +43,13 @@ features. Never commit `.env.local`.
 ```text
 ragscope/
   chunking.py   # text normalization and overlapping chunks
+  evaluation.py # retrieval-quality metrics
   ingestion.py  # file validation and page-aware extraction
   models.py     # shared immutable data structures
+  retrieval.py  # keyword, vector, and hybrid retrieval
 tests/
   test_chunking.py
+  test_evaluation.py
   test_ingestion.py
+  test_retrieval.py
 ```
