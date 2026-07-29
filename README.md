@@ -4,6 +4,16 @@ RAGScope is an observable RAG workbench for comparing keyword, vector, and
 hybrid retrieval. It exposes the evidence behind every answer and measures
 retrieval quality instead of hiding the pipeline behind a chat box.
 
+## Run the Day 1 workbench
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+The application opens with a bundled handbook and a prepared question. Keyword
+retrieval works offline. Vector and hybrid retrieval read `OPENAI_API_KEY` from
+the ignored `.env.local` file.
+
 ## Day 1 milestones
 
 ### Milestone 1: document processing
@@ -24,7 +34,17 @@ retrieval quality instead of hiding the pipeline behind a chat box.
 - Hit@K, Precision@K, Recall@K, MRR, and nDCG@K
 - retrieval latency and component-score diagnostics
 
-The Streamlit interface is intentionally added in a separate commit.
+### Milestone 3: comparison workbench
+
+- bundled sample or PDF/TXT/Markdown upload
+- adjustable chunk size, overlap, and Top K
+- side-by-side keyword, vector, and hybrid results
+- component scores and source metadata for every passage
+- expected-evidence phrase for transparent ground truth
+- metric tables plus latency and nDCG charts
+- isolated API failures so BM25 remains usable offline
+
+See [`docs/DAY1.md`](docs/DAY1.md) for the architecture and metric definitions.
 
 ## Local setup
 
@@ -41,15 +61,21 @@ features. Never commit `.env.local`.
 ## Project structure
 
 ```text
+app.py          # Streamlit workbench
 ragscope/
   chunking.py   # text normalization and overlapping chunks
   evaluation.py # retrieval-quality metrics
   ingestion.py  # file validation and page-aware extraction
   models.py     # shared immutable data structures
   retrieval.py  # keyword, vector, and hybrid retrieval
+  workbench.py  # comparison orchestration and ground-truth helpers
+samples/
+  ragscope_handbook.md
 tests/
   test_chunking.py
   test_evaluation.py
   test_ingestion.py
   test_retrieval.py
+  test_workbench.py
+  test_app.py
 ```

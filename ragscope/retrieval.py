@@ -138,6 +138,7 @@ class RetrievalEngine:
         self._tokenized_chunks = [tokenize(chunk.text) for chunk in self.chunks]
         self._bm25 = BM25Okapi(self._tokenized_chunks)
         self._vector_matrix: np.ndarray | None = None
+        self._query_vectors: dict[str, np.ndarray] = {}
 
     @property
     def vector_index_ready(self) -> bool:
@@ -196,8 +197,10 @@ class RetrievalEngine:
             matrix = self.embedder.embed([chunk.text for chunk in self.chunks])
             self._vector_matrix = _row_normalize(matrix)
 
-        query_matrix = self.embedder.embed([query])
-        query_vector = _row_normalize(query_matrix)[0]
+        if query not in self._query_vectors:
+            query_matrix = self.embedder.embed([query])
+            self._query_vectors[query] = _row_normalize(query_matrix)[0]
+        query_vector = self._query_vectors[query]
         similarities = self._vector_matrix @ query_vector
         return np.clip(similarities, -1.0, 1.0)
 
