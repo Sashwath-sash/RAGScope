@@ -1,50 +1,53 @@
 # RAGScope
 
-RAGScope is an observable RAG workbench for comparing keyword, vector, and
-hybrid retrieval. It exposes the evidence behind every answer and measures
-retrieval quality instead of hiding the pipeline behind a chat box.
+RAGScope is a local, observable RAG workbench. It answers questions with
+page-level citations and also exposes the retrieval pipeline so keyword,
+semantic, hybrid, and reranked results can be compared instead of trusted
+blindly.
 
-## Run the Day 1 workbench
+## What makes it different
 
-```powershell
-.\.venv\Scripts\python.exe -m streamlit run app.py
-```
-
-The application opens with a bundled handbook and a prepared question. Keyword
-retrieval works offline. Vector and hybrid retrieval read `OPENAI_API_KEY` from
-the ignored `.env.local` file.
-
-## Day 1 milestones
-
-### Milestone 1: document processing
-
-- PDF, TXT, and Markdown ingestion
-- safe file validation and useful extraction errors
-- page-aware text extraction
-- deterministic word-based chunking with configurable overlap
-- stable document and chunk identifiers
-- automated ingestion and chunking tests
-
-### Milestone 2: retrieval and metrics
-
+- PDF, TXT, and Markdown ingestion with page metadata
+- Unicode and PDF-ligature normalization
+- sentence-aware chunks that can preserve sentences across page boundaries
 - BM25 keyword retrieval
-- OpenAI vector embeddings with cosine similarity
-- hybrid retrieval using Reciprocal Rank Fusion
-- lazy vector indexing so keyword-only searches make no API call
-- Hit@K, Precision@K, Recall@K, MRR, and nDCG@K
-- retrieval latency and component-score diagnostics
+- local BGE embeddings through ONNX/FastEmbed
+- Reciprocal Rank Fusion for hybrid retrieval
+- candidate over-fetching, overlap deduplication, and local cross-encoder reranking
+- grounded answers with validated `[1]`, `[2]` source markers
+- deterministic evidence synthesis when a local LLM is unavailable
+- separate **Ask** and **Compare** interfaces
+- Hit@K, Precision@K, Recall@K, MRR, nDCG, latency, citation validity, and
+  citation coverage diagnostics
 
-### Milestone 3: comparison workbench
+No API key is required.
 
-- bundled sample or PDF/TXT/Markdown upload
-- adjustable chunk size, overlap, and Top K
-- side-by-side keyword, vector, and hybrid results
-- component scores and source metadata for every passage
-- expected-evidence phrase for transparent ground truth
-- metric tables plus latency and nDCG charts
-- isolated API failures so BM25 remains usable offline
+## Architecture
 
-See [`docs/DAY1.md`](docs/DAY1.md) for the architecture and metric definitions.
+```text
+PDF / TXT / Markdown
+        |
+        v
+validated extraction + Unicode normalization
+        |
+        v
+sentence-aware, page-tracked chunks
+        |
+        +-------------------+
+        |                   |
+        v                   v
+      BM25          BGE vector search
+        |                   |
+        +------ RRF --------+
+                 |
+        over-fetch + deduplicate
+                 |
+                 v
+       cross-encoder reranking
+                 |
+                 v
+       grounded answer + citations
+```
 
 ## Local setup
 
@@ -52,30 +55,75 @@ See [`docs/DAY1.md`](docs/DAY1.md) for the architecture and metric definitions.
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev]"
-pytest
+python -m streamlit run app.py
 ```
 
-Copy `.env.example` to `.env.local` only when configuring the OpenAI-powered
-features. Never commit `.env.local`.
+The embedding and reranking models download once into the ignored
+`.model_cache/` folder. Document embeddings are cached there by content hash,
+so reopening an unchanged document is much faster and later runs can work
+offline.
+
+## Optional local LLM
+
+RAGScope tries a local Ollama model first and automatically falls back to a
+deterministic evidence synthesizer when Ollama is unavailable.
+
+```powershell
+ollama pull qwen2.5:1.5b
+ollama serve
+```
+
+The fallback remains grounded and cited, but Ollama produces a more natural
+explanation.
+
+## Two workspaces
+
+### Ask
+
+The normal product experience:
+
+1. upload a document;
+2. ask a question;
+3. receive one concise cited answer;
+4. expand the supporting evidence and technical trace.
+
+### Compare
+
+The engineering/evaluation experience:
+
+1. run keyword, vector, and reranked hybrid retrieval on the same query;
+2. inspect top passages and component scores;
+3. optionally label evidence with a known phrase;
+4. compare formal retrieval metrics.
+
+## Tests
+
+```powershell
+pytest
+ruff check .
+```
+
+The tests cover validation, extraction, natural chunking, retrieval, fusion,
+reranking, caching, metrics, citation validation, fallback generation, and the
+Streamlit entry point.
 
 ## Project structure
 
 ```text
-app.py          # Streamlit workbench
+app.py                  # Ask and Compare Streamlit workspaces
 ragscope/
-  chunking.py   # text normalization and overlapping chunks
-  evaluation.py # retrieval-quality metrics
-  ingestion.py  # file validation and page-aware extraction
-  models.py     # shared immutable data structures
-  retrieval.py  # keyword, vector, and hybrid retrieval
-  workbench.py  # comparison orchestration and ground-truth helpers
+  chunking.py           # normalization and sentence-aware chunks
+  evaluation.py         # deterministic retrieval metrics
+  generation.py         # Ollama, fallback synthesis, citation validation
+  ingestion.py          # file validation and page-aware extraction
+  models.py             # immutable document and chunk structures
+  retrieval.py          # BM25, vectors, RRF, deduplication, reranking
+  workbench.py          # comparison orchestration
 samples/
   ragscope_handbook.md
 tests/
-  test_chunking.py
-  test_evaluation.py
-  test_ingestion.py
-  test_retrieval.py
-  test_workbench.py
-  test_app.py
+docs/
 ```
+
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the design decisions and
+failure handling.

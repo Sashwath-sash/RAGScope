@@ -46,8 +46,8 @@ comparable.
 - **nDCG@K:** ranking quality when several chunks may be relevant.
 
 The interface uses an expected evidence phrase to construct a transparent
-ground-truth set. This is suitable for interactive inspection. Day 2 adds a
-versioned evaluation dataset for repeatable comparisons.
+ground-truth set. This is suitable for interactive inspection without claiming
+that an LLM-created label is objective ground truth.
 
 ## Run the workbench
 
@@ -55,17 +55,12 @@ versioned evaluation dataset for repeatable comparisons.
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-Start with the bundled sample and its default question. Keyword search can run
-offline. Vector and hybrid search require `OPENAI_API_KEY` in `.env.local`.
+Start with the bundled sample and its default question. All three methods run
+locally. The first vector or hybrid search downloads
+`BAAI/bge-small-en-v1.5`; later searches can run offline.
 
-## Day 1 boundaries
+## Day 1 boundary
 
-The workbench does not generate final answers yet. It retrieves and evaluates
-evidence only. Day 2 adds:
-
-1. grounded response generation;
-2. inline citations;
-3. citation validation;
-4. insufficient-evidence refusal;
-5. repeatable evaluation cases;
-6. final documentation and deployment.
+This checkpoint intentionally covered evidence retrieval and evaluation only.
+Grounded generation, citation validation, reranking, and the answer-first
+interface are documented in `DAY2.md`.
