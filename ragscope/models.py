@@ -53,12 +53,15 @@ class Chunk:
     text: str
     start_word: int
     end_word: int
+    end_page_number: int | None = None
 
     def __post_init__(self) -> None:
         if not self.chunk_id:
             raise ValueError("chunk_id cannot be blank")
         if self.page_number < 1:
             raise ValueError("page_number must be one-based")
+        if self.end_page_number is not None and self.end_page_number < self.page_number:
+            raise ValueError("end_page_number cannot precede page_number")
         if self.index < 0:
             raise ValueError("chunk index cannot be negative")
         if self.start_word < 0 or self.end_word <= self.start_word:
@@ -76,4 +79,7 @@ class Chunk:
     def citation_label(self) -> str:
         """Return a compact label suitable for answer citations."""
 
-        return f"{self.document_name}, page {self.page_number}"
+        end_page = self.end_page_number or self.page_number
+        if end_page == self.page_number:
+            return f"{self.document_name}, page {self.page_number}"
+        return f"{self.document_name}, pages {self.page_number}-{end_page}"

@@ -5,15 +5,6 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from openai import (
-    APIConnectionError,
-    APIStatusError,
-    AuthenticationError,
-    OpenAIError,
-    PermissionDeniedError,
-    RateLimitError,
-)
-
 from ragscope.evaluation import RetrievalMetrics, evaluate_results
 from ragscope.models import Chunk
 from ragscope.retrieval import (
@@ -84,7 +75,7 @@ def compare_retrieval_methods(
             comparisons.append(
                 MethodComparison(method=method, run=run, metrics=metrics)
             )
-        except (OpenAIError, RetrievalError) as exc:
+        except RetrievalError as exc:
             comparisons.append(
                 MethodComparison(
                     method=method,
@@ -101,31 +92,4 @@ def _normalized_phrase(text: str) -> str:
 
 
 def _safe_error_message(error: Exception) -> str:
-    if isinstance(error, AuthenticationError):
-        return (
-            "OpenAI rejected the API key. The key may be invalid, revoked, or "
-            "associated with a project you cannot access."
-        )
-    if isinstance(error, RateLimitError):
-        return (
-            "OpenAI returned a quota or rate-limit error. Check that the selected "
-            "API project has available credits, then try again."
-        )
-    if isinstance(error, PermissionDeniedError):
-        return (
-            "The API project does not have permission to use the selected "
-            "embedding model."
-        )
-    if isinstance(error, APIConnectionError):
-        return (
-            "RAGScope could not connect to the OpenAI API. Check the internet "
-            "connection, firewall, VPN, or proxy and try again."
-        )
-    if isinstance(error, APIStatusError):
-        return (
-            f"OpenAI returned HTTP {error.status_code}. Retry once; if it persists, "
-            "check the API project status and credits."
-        )
-    if isinstance(error, OpenAIError):
-        return "The embedding request failed. Check the API project configuration."
     return str(error)

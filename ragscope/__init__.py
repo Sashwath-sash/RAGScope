@@ -7,6 +7,11 @@ from ragscope.evaluation import (
     aggregate_metrics,
     evaluate_results,
 )
+from ragscope.generation import (
+    GroundedAnswer,
+    GroundedAnswerService,
+    OllamaAnswerProvider,
+)
 from ragscope.ingestion import (
     EmptyDocumentError,
     ExtractionError,
@@ -16,7 +21,8 @@ from ragscope.ingestion import (
 )
 from ragscope.models import Chunk, IngestedDocument, PageText
 from ragscope.retrieval import (
-    OpenAIEmbeddingProvider,
+    LocalCrossEncoderReranker,
+    LocalEmbeddingProvider,
     RetrievalEngine,
     RetrievalMethod,
     RetrievalResult,
@@ -29,8 +35,12 @@ __all__ = [
     "EmptyDocumentError",
     "EvaluationCase",
     "ExtractionError",
+    "GroundedAnswer",
+    "GroundedAnswerService",
     "IngestedDocument",
-    "OpenAIEmbeddingProvider",
+    "LocalCrossEncoderReranker",
+    "LocalEmbeddingProvider",
+    "OllamaAnswerProvider",
     "PageText",
     "RetrievalEngine",
     "RetrievalMethod",
