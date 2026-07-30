@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import httpx
 import numpy as np
-from openai import APIConnectionError, AuthenticationError, RateLimitError
 
 from ragscope.chunking import ChunkConfig, chunk_document
 from ragscope.ingestion import extract_document
@@ -30,17 +28,17 @@ def _chunks():
     document = extract_document(
         "handbook.txt",
         (
-            "Keyword retrieval uses BM25 for exact terms. "
-            + "padding " * 25
-            + "Hybrid retrieval uses Reciprocal Rank Fusion. "
+            "padding " * 25
+            + "Keyword retrieval uses BM25 for exact terms. "
             + "context " * 25
-            + "Evaluation measures ranking quality and latency. "
+            + "Hybrid retrieval uses Reciprocal Rank Fusion. "
             + "metrics " * 25
+            + "Evaluation measures ranking quality and latency."
         ).encode(),
     )
     return chunk_document(
         document,
-        ChunkConfig(size=30, overlap=0, min_tail_words=5),
+        ChunkConfig(size=32, overlap=0, min_tail_words=5),
     )
 
 
@@ -81,19 +79,7 @@ def test_query_embedding_is_reused_across_vector_and_hybrid_search() -> None:
     assert embedder.calls == 2  # one document batch and one shared query vector
 
 
-def test_reports_actionable_openai_error_categories() -> None:
-    request = httpx.Request("POST", "https://api.openai.com/v1/embeddings")
-    response_401 = httpx.Response(401, request=request)
-    response_429 = httpx.Response(429, request=request)
+def test_reports_safe_local_embedding_error() -> None:
+    message = "The local embedding model could not start."
 
-    authentication = AuthenticationError(
-        "invalid key",
-        response=response_401,
-        body=None,
-    )
-    quota = RateLimitError("quota", response=response_429, body=None)
-    connection = APIConnectionError(request=request)
-
-    assert "rejected the API key" in _safe_error_message(authentication)
-    assert "credits" in _safe_error_message(quota)
-    assert "could not connect" in _safe_error_message(connection)
+    assert _safe_error_message(RuntimeError(message)) == message

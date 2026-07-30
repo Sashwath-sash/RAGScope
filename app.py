@@ -364,7 +364,7 @@ def _render_comparison(
         st.dataframe(
             pd.DataFrame(rows),
             hide_index=True,
-            use_container_width=True,
+            width="stretch",
             column_config={
                 column: st.column_config.NumberColumn(format="%.3f")
                 for column in rows[0]

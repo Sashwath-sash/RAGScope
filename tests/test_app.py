@@ -13,4 +13,4 @@ def test_streamlit_app_loads_with_bundled_sample() -> None:
     assert not app.exception
     assert len(app.metric) == 4
     assert len(app.button) == 1
-    assert app.text_input[0].value.startswith("Which retrieval method")
+    assert app.text_input[0].value.startswith("How does hybrid retrieval")
