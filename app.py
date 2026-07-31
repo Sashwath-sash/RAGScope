@@ -1,17 +1,19 @@
-"""Streamlit interface for the RAGScope local RAG workbench."""
+"""Streamlit interface for CiteLens document intelligence."""
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+from dotenv import load_dotenv
 
 from ragscope.chunking import ChunkConfig, chunk_document
 from ragscope.generation import (
+    GeminiAnswerProvider,
     GroundedAnswer,
     GroundedAnswerService,
-    OllamaAnswerProvider,
 )
 from ragscope.ingestion import IngestionError, extract_document
 from ragscope.retrieval import (
@@ -27,7 +29,8 @@ from ragscope.workbench import (
     find_relevant_chunk_ids,
 )
 
-SAMPLE_PATH = Path(__file__).parent / "samples" / "ragscope_handbook.md"
+SAMPLE_PATH = Path(__file__).parent / "samples" / "citelens_field_guide.md"
+load_dotenv(Path(__file__).parent / ".env.local")
 METHOD_LABELS = {
     RetrievalMethod.KEYWORD: "Keyword",
     RetrievalMethod.VECTOR: "Vector",
@@ -37,8 +40,8 @@ METHOD_LABELS = {
 
 def main() -> None:
     st.set_page_config(
-        page_title="RAGScope - Local RAG Workbench",
-        page_icon="◉",
+        page_title="CiteLens — Evidence-first document intelligence",
+        page_icon="◆",
         layout="wide",
         initial_sidebar_state="expanded",
     )
@@ -46,13 +49,13 @@ def main() -> None:
     _render_header()
 
     with st.sidebar:
-        st.markdown("### Pipeline controls")
+        st.markdown("### Retrieval settings")
         mode = st.radio(
-            "Workspace",
-            ("Ask", "Compare"),
+            "View",
+            ("Answer", "Retrieval audit"),
             captions=(
-                "Get one grounded answer",
-                "Inspect retrieval methods",
+                "Ask with source-backed evidence",
+                "Inspect and measure retrieval quality",
             ),
         )
         chunk_size = st.slider(
@@ -70,9 +73,9 @@ def main() -> None:
             value=min(30, chunk_size - 20),
             step=10,
         )
-        top_k = st.slider("Evidence passages", 1, 6, 3)
+        top_k = st.slider("Evidence limit", 1, 6, 3)
         st.divider()
-        st.caption("LOCAL PIPELINE")
+        st.caption("EVIDENCE PIPELINE")
         st.markdown(
             """
             <div class="pipeline-list">
@@ -82,17 +85,17 @@ def main() -> None:
             """,
             unsafe_allow_html=True,
         )
-        st.caption("No API key is required for retrieval.")
+        st.caption("Retrieval runs locally. Gemini sees only selected evidence.")
 
     source_mode = st.radio(
-        "Document source",
-        ("Bundled sample", "Upload document"),
+        "Source document",
+        ("Included field guide", "Upload a document"),
         horizontal=True,
         label_visibility="collapsed",
     )
     filename, payload = _select_document(source_mode)
     if payload is None:
-        st.info("Upload a PDF, TXT, or Markdown document to begin.")
+        st.info("Add a PDF, TXT, or Markdown file to begin.")
         return
 
     try:
@@ -109,12 +112,12 @@ def main() -> None:
     engine = _get_engine(document.document_id, config, chunks)
     _render_document_summary(document, chunks, config)
 
-    if mode == "Ask":
+    if mode == "Answer":
         _render_ask_workspace(
             document.document_id,
             engine,
             top_k,
-            is_sample=source_mode == "Bundled sample",
+            is_sample=source_mode == "Included field guide",
         )
     else:
         _render_compare_workspace(
@@ -122,7 +125,7 @@ def main() -> None:
             chunks,
             engine,
             top_k,
-            is_sample=source_mode == "Bundled sample",
+            is_sample=source_mode == "Included field guide",
         )
 
 
@@ -148,8 +151,9 @@ def _get_engine(document_id: str, config: ChunkConfig, chunks):
 
 
 @st.cache_resource(show_spinner=False)
-def _get_answer_service() -> GroundedAnswerService:
-    return GroundedAnswerService(primary=OllamaAnswerProvider())
+def _get_answer_service(api_key: str | None, model_name: str) -> GroundedAnswerService:
+    primary = GeminiAnswerProvider(api_key=api_key, model_name=model_name) if api_key else None
+    return GroundedAnswerService(primary=primary)
 
 
 def _render_ask_workspace(
@@ -159,32 +163,35 @@ def _render_ask_workspace(
     *,
     is_sample: bool,
 ) -> None:
-    st.markdown("## Ask the document")
+    st.markdown("## Ask with evidence")
     st.caption(
-        "Hybrid retrieval finds evidence, a cross-encoder reranks it, and the "
-        "answer is checked against real source citations."
+        "CiteLens finds the most relevant passages first. Gemini composes an answer "
+        "only from that evidence, with traceable citations."
     )
     with st.form("ask-form", border=False):
         question = st.text_input(
-            "Question",
+            "What do you need to know?",
             value=(
                 "How does hybrid retrieval combine lexical and semantic search?"
                 if is_sample
                 else ""
             ),
-            placeholder="Ask a question answered by the uploaded document...",
+            placeholder="Ask a question about this document...",
         )
-        submitted = st.form_submit_button("Find grounded answer", type="primary")
+        submitted = st.form_submit_button("Generate cited answer", type="primary")
 
     if submitted:
         if not question.strip():
-            st.warning("Enter a question first.")
+            st.warning("Enter a question to continue.")
         else:
             with st.spinner(
-                "Retrieving, deduplicating, reranking, and checking citations..."
+                "Finding evidence and verifying citations..."
             ):
                 run = engine.search(question, RetrievalMethod.HYBRID, top_k=top_k)
-                answer = _get_answer_service().answer(question, run.results)
+                answer = _get_answer_service(
+                    _gemini_api_key(),
+                    _gemini_model(),
+                ).answer(question, run.results)
             st.session_state["last_answer"] = {
                 "document_id": document_id,
                 "run": run,
@@ -203,9 +210,9 @@ def _render_answer(
     evidence: tuple[RetrievalResult, ...],
     engine: RetrievalEngine,
 ) -> None:
-    st.markdown("### Answer")
+    st.markdown("### Response")
     with st.container(border=True):
-        status = "Insufficient evidence" if answer.refused else "Grounded response"
+        status = "Not enough evidence" if answer.refused else "Cited answer"
         st.markdown(f'<div class="answer-kicker">{status}</div>', unsafe_allow_html=True)
         st.markdown(answer.text)
         citation_labels = "  ·  ".join(
@@ -216,8 +223,8 @@ def _render_answer(
 
     if answer.warning:
         st.info(
-            "A local Ollama model was not available, so RAGScope used its "
-            "deterministic evidence synthesizer. Retrieval and citations remain local."
+            "Gemini was unavailable, so CiteLens used its deterministic evidence "
+            "fallback. Add GEMINI_API_KEY to .env.local for natural-language answers."
         )
     if engine.last_reranker_error:
         st.warning(
@@ -226,19 +233,25 @@ def _render_answer(
         )
 
     left, middle, right = st.columns(3)
-    left.metric("Sources cited", len(answer.citations))
-    middle.metric("Citation validity", f"{answer.citation_validity:.0%}")
-    right.metric("Answer latency", f"{answer.latency_ms:.0f} ms")
+    left.metric("Evidence sources", len(answer.citations))
+    validity = "N/A" if answer.citation_validity is None else f"{answer.citation_validity:.0%}"
+    middle.metric("Grounding validity", validity)
+    right.metric("Response time", f"{answer.latency_ms:.0f} ms")
 
-    st.markdown("### Evidence")
+    st.markdown("### Supporting evidence")
     for number, result in enumerate(evidence, start=1):
         _render_evidence_card(result, number=number)
 
-    with st.expander("Technical trace"):
+    with st.expander("Run details"):
+        coverage = (
+            "N/A"
+            if answer.citation_coverage is None
+            else f"{answer.citation_coverage:.0%}"
+        )
         st.markdown(
             f"""
-            - **Answer backend:** {answer.model_name} ({answer.mode})
-            - **Citation coverage:** {answer.citation_coverage:.0%}
+            - **Answer model:** {answer.model_name} ({answer.mode})
+            - **Citation coverage:** {coverage}
             - **Retrieved passages:** {len(evidence)}
             - **Vector index cached:** {"yes" if engine.vector_index_ready else "no"}
             """
@@ -249,12 +262,12 @@ def _render_ask_empty_state() -> None:
     st.markdown(
         """
         <div class="empty-panel">
-          <div>01</div><strong>Retrieve broadly</strong>
-          <p>BM25 and semantic search find candidates.</p>
-          <div>02</div><strong>Rerank precisely</strong>
-          <p>A local cross-encoder removes weak matches.</p>
-          <div>03</div><strong>Answer with proof</strong>
-          <p>Every source marker maps to real evidence.</p>
+          <div class="step-card"><span>01</span><strong>Find evidence</strong>
+          <p>Keyword and semantic retrieval search from different angles.</p></div>
+          <div class="step-card"><span>02</span><strong>Check relevance</strong>
+          <p>A cross-encoder promotes passages that answer the question.</p></div>
+          <div class="step-card"><span>03</span><strong>Verify the response</strong>
+          <p>Every source marker opens the passage behind the answer.</p></div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -269,14 +282,14 @@ def _render_compare_workspace(
     *,
     is_sample: bool,
 ) -> None:
-    st.markdown("## Retrieval laboratory")
+    st.markdown("## Retrieval audit")
     st.caption(
-        "Use this view to understand why keyword, vector, and reranked hybrid "
-        "search return different evidence."
+        "Compare lexical, semantic, and hybrid retrieval before you trust a "
+        "generated answer."
     )
     with st.form("compare-form", border=False):
         question = st.text_input(
-            "Comparison question",
+            "Evaluation question",
             value=(
                 "Which retrieval method combines keyword and semantic ranking?"
                 if is_sample
@@ -284,17 +297,21 @@ def _render_compare_workspace(
             ),
         )
         expected_phrase = st.text_input(
-            "Expected evidence phrase - optional evaluation label",
-            placeholder="Paste a phrase known to occur in the correct passage",
+            "Known relevant evidence phrase - optional retrieval label",
+            placeholder="Paste a distinctive phrase from a passage that supports the answer",
+            help=(
+                "This labels relevant evidence for retrieval metrics only. "
+                "It does not evaluate whether the final answer is correct."
+            ),
         )
-        submitted = st.form_submit_button("Run comparison", type="primary")
+        submitted = st.form_submit_button("Run retrieval audit", type="primary")
 
     if submitted:
         if not question.strip():
-            st.warning("Enter a question first.")
+            st.warning("Enter a question to continue.")
         else:
             relevant_ids = find_relevant_chunk_ids(chunks, expected_phrase)
-            with st.spinner("Running three retrieval strategies..."):
+            with st.spinner("Running retrieval strategies..."):
                 comparisons = compare_retrieval_methods(
                     engine,
                     question,
@@ -317,9 +334,14 @@ def _render_compare_workspace(
             has_ground_truth=bool(state["relevant_ids"]),
         )
         if state["expected_phrase"].strip() and not state["relevant_ids"]:
-            st.warning("The expected phrase was not found; metrics were not calculated.")
+            st.warning("The evidence phrase was not found; metrics were not calculated.")
+        elif state["relevant_ids"]:
+            st.caption(
+                f"{len(state['relevant_ids'])} passage(s) were labelled relevant by "
+                "the evidence phrase."
+            )
     else:
-        st.info("Run a comparison to inspect each method's top evidence.")
+        st.info("Run an audit to inspect each method's top evidence.")
 
 
 def _render_comparison(
@@ -339,7 +361,7 @@ def _render_comparison(
             st.metric("Latency", f"{run.latency_ms:.1f} ms")
             if run.results:
                 top = run.results[0]
-                st.caption(f"TOP SOURCE · {top.chunk.citation_label}")
+                st.caption(f"TOP EVIDENCE | {top.chunk.citation_label}")
                 st.write(_snippet(top.chunk.text, 260))
             else:
                 st.caption("No exact evidence was found.")
@@ -360,7 +382,7 @@ def _render_comparison(
                     f"nDCG@{top_k}": metric.ndcg_at_k,
                 }
             )
-        st.markdown("### Evaluation")
+        st.markdown("### Retrieval metrics")
         st.dataframe(
             pd.DataFrame(rows),
             hide_index=True,
@@ -375,8 +397,8 @@ def _render_comparison(
         )
     else:
         st.caption(
-            "Add an expected evidence phrase when you want formal Hit@K, "
-            "Precision@K, Recall@K, MRR, and nDCG metrics."
+            "Add a known evidence phrase to calculate Hit@K, Precision@K, Recall@K, "
+            "MRR, and nDCG."
         )
 
     tabs = st.tabs([METHOD_LABELS[item.method] for item in comparisons])
@@ -409,14 +431,14 @@ def _render_evidence_card(
             score_parts.append(f"RRF {result.fusion_score:.3f}")
         if result.reranker_score is not None:
             score_parts.append(f"reranker relevance {result.reranker_score:.3f}")
-        st.caption(" · ".join(score_parts))
+        st.caption(" | ".join(score_parts))
 
 
 def _select_document(source_mode: str) -> tuple[str, bytes | None]:
-    if source_mode == "Bundled sample":
+    if source_mode == "Included field guide":
         return SAMPLE_PATH.name, SAMPLE_PATH.read_bytes()
     uploaded = st.file_uploader(
-        "Upload PDF, TXT, or Markdown",
+        "Upload a PDF, TXT, or Markdown file",
         type=["pdf", "txt", "md"],
         help="Processed locally in memory. Maximum size: 15 MB.",
     )
@@ -425,16 +447,42 @@ def _select_document(source_mode: str) -> tuple[str, bytes | None]:
     return uploaded.name, uploaded.getvalue()
 
 
+def _gemini_api_key() -> str | None:
+    """Read a local development key without ever showing it in the interface."""
+    from_environment = os.getenv("GEMINI_API_KEY")
+    if from_environment:
+        return from_environment
+    try:
+        configured = st.secrets.get("GEMINI_API_KEY")
+    except FileNotFoundError:
+        configured = None
+    return str(configured) if configured else None
+
+
+def _gemini_model() -> str:
+    """Use the supported Flash alias and migrate an earlier local template value."""
+    configured = os.getenv("GEMINI_MODEL", "").strip()
+    if configured in {"", "gemini-2.5-flash"}:
+        return "gemini-flash-latest"
+    return configured
+
+
 def _render_header() -> None:
     st.markdown(
         """
         <div class="hero">
-          <div class="eyebrow">LOCAL · INSPECTABLE · EVALUATED</div>
-          <h1>RAGScope</h1>
+          <div class="brand-line"><span class="brand-mark"></span> CITELENS
+          <span>DOCUMENT INTELLIGENCE</span></div>
+          <h1>Answers you can<br><em>trace.</em></h1>
           <p>
-            Ask for a cited answer, then open the pipeline to see exactly
-            what keyword, semantic, fusion, and reranking stages contributed.
+            Turn long documents into cited answers without treating a language model
+            as a black box. Inspect the evidence, audit retrieval, and know when the
+            document does not support an answer.
           </p>
+          <div class="use-case-row">
+            <span>Engineering specs</span><span>Runbooks &amp; SOPs</span>
+            <span>Research reports</span><span>Policy documents</span>
+          </div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -444,12 +492,12 @@ def _render_header() -> None:
 def _render_document_summary(document, chunks, config: ChunkConfig) -> None:
     total_words = sum(chunk.word_count for chunk in chunks)
     columns = st.columns(4)
-    columns[0].metric("Document", document.name)
+    columns[0].metric("Source file", document.name)
     columns[1].metric("Pages", len(document.pages))
-    columns[2].metric("Passages", len(chunks))
+    columns[2].metric("Evidence passages", len(chunks))
     columns[3].metric("Indexed words", f"{total_words:,}")
     st.caption(
-        f"Sentence-aware chunks · target {config.size} words · "
+        f"Sentence-aware chunks | target {config.size} words | "
         f"{config.overlap}-word overlap"
     )
     st.divider()
@@ -466,46 +514,94 @@ def _inject_styles() -> None:
     st.markdown(
         """
         <style>
-          .stApp { background: #F5F2EB; color: #272621; }
-          .block-container { max-width: 1180px; padding-top: 2.3rem; }
-          .hero { max-width: 860px; padding: 1.2rem 0 2rem; }
-          .hero .eyebrow {
-            color: #A94F38; font-size: .72rem; font-weight: 800;
-            letter-spacing: .16em;
+          :root { color-scheme: dark; }
+          .stApp {
+            background: radial-gradient(circle at 82% 0%, #182A4A 0, #0A1020 32rem, #070B14 100%);
+            color: #E8EDF7;
+          }
+          .block-container { max-width: 1180px; padding-top: 2.2rem; padding-bottom: 4rem; }
+          .hero { max-width: 900px; padding: .8rem 0 2.4rem; }
+          .brand-line {
+            align-items: center; color: #9FB6D9; display: flex; font-size: .7rem;
+            font-weight: 800; gap: .55rem; letter-spacing: .18em;
+          }
+          .brand-line > span:last-child { color: #627596; font-weight: 700; }
+          .brand-mark {
+            background: #63D4FF; box-shadow: 0 0 18px rgba(99, 212, 255, .55);
+            clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); height: 10px; width: 10px;
           }
           .hero h1 {
-            color: #1E1E1A; font-size: clamp(3.4rem, 8vw, 6.6rem);
-            letter-spacing: -.065em; line-height: .9; margin: .5rem 0 1rem;
+            color: #F4F7FD; font-size: clamp(3.6rem, 8vw, 6.8rem);
+            font-weight: 720; letter-spacing: -.07em; line-height: .88; margin: 1.1rem 0;
           }
+          .hero h1 em { color: #63D4FF; font-style: normal; }
           .hero p {
-            color: #625E55; font-size: 1.12rem; line-height: 1.65;
-            max-width: 760px;
+            color: #AAB9D1; font-size: 1.08rem; line-height: 1.7; max-width: 690px;
           }
-          .pipeline-list { display: flex; flex-wrap: wrap; gap: .4rem; }
-          .pipeline-list span {
-            background: #FFFDF8; border: 1px solid #DCD5C9;
-            border-radius: 999px; padding: .35rem .65rem; font-size: .74rem;
+          .use-case-row { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1.35rem; }
+          .use-case-row span, .pipeline-list span {
+            background: rgba(126, 153, 197, .1); border: 1px solid rgba(159, 182, 217, .19);
+            border-radius: 999px; color: #C8D6EC; font-size: .72rem; padding: .38rem .7rem;
           }
+          .pipeline-list { display: flex; flex-wrap: wrap; gap: .42rem; }
           .answer-kicker {
-            color: #A94F38; font-size: .72rem; font-weight: 800;
-            letter-spacing: .12em; margin-bottom: .8rem; text-transform: uppercase;
+            color: #63D4FF; font-size: .7rem; font-weight: 800;
+            letter-spacing: .14em; margin-bottom: .8rem; text-transform: uppercase;
           }
           .empty-panel {
-            display: grid; grid-template-columns: 42px 150px 1fr;
-            gap: .8rem 1rem; background: #FFFDF8; border: 1px solid #DED7CB;
-            border-radius: 18px; padding: 1.4rem; margin-top: 1.5rem;
+            display: grid; gap: .8rem; grid-template-columns: repeat(3, minmax(0, 1fr));
+            margin-top: 1.35rem;
           }
-          .empty-panel div { color: #A94F38; font-weight: 800; }
-          .empty-panel strong { color: #2D2B26; }
-          .empty-panel p { color: #6C675E; margin: 0; }
+          .step-card {
+            background: linear-gradient(145deg, rgba(24, 38, 64, .86), rgba(12, 19, 34, .9));
+            border: 1px solid rgba(157, 181, 220, .18); border-radius: 14px; padding: 1.1rem;
+          }
+          .step-card span {
+            color: #63D4FF; display: block; font-size: .72rem; font-weight: 800;
+            letter-spacing: .1em;
+          }
+          .step-card strong {
+            color: #F0F5FF; display: block; font-size: .95rem; margin: .55rem 0 .35rem;
+          }
+          .step-card p { color: #98A9C3; font-size: .85rem; line-height: 1.45; margin: 0; }
           [data-testid="stMetric"] {
-            background: #FFFDF8; border: 1px solid #E1DACE;
-            border-radius: 14px; padding: .85rem 1rem;
+            background: rgba(20, 31, 53, .84); border: 1px solid rgba(157, 181, 220, .16);
+            border-radius: 12px; padding: .85rem 1rem;
           }
-          [data-testid="stSidebar"] { background: #ECE7DE; }
+          [data-testid="stMetricLabel"] { color: #91A4C3 !important; }
+          [data-testid="stMetricValue"] { color: #EFF6FF !important; }
+          [data-testid="stRadio"] label p { color: #C8D6EC !important; }
+          [data-testid="stSidebar"] {
+            background: #0A1020; border-right: 1px solid rgba(157, 181, 220, .12);
+          }
+          [data-testid="stSidebar"] * { color: #DDE7F8; }
+          [data-testid="stExpander"] {
+            background: rgba(15, 24, 42, .75); border: 1px solid rgba(157, 181, 220, .16);
+            border-radius: 12px;
+          }
+          [data-testid="stFileUploader"] {
+            background: rgba(20, 31, 53, .56); border: 1px dashed rgba(99, 212, 255, .38);
+            border-radius: 12px; padding: .25rem .75rem;
+          }
+          .stTextInput input, .stTextArea textarea {
+            background: #0B1427 !important; border-color: rgba(157, 181, 220, .3) !important;
+            color: #F3F7FF !important;
+          }
+          .stTabs [data-baseweb="tab-list"] { gap: .35rem; }
+          .stTabs [data-baseweb="tab"] { background: rgba(20, 31, 53, .72); border-radius: 8px; }
           .stButton > button, .stFormSubmitButton > button {
-            border-radius: 999px; font-weight: 750;
+            background: #63D4FF; border: 0; border-radius: 8px; color: #07101E; font-weight: 800;
+            letter-spacing: .01em;
           }
+          .stButton > button:hover, .stFormSubmitButton > button:hover {
+            background: #9BE6FF; color: #07101E;
+          }
+          [data-testid="stDataFrame"] {
+            border: 1px solid rgba(157, 181, 220, .16); border-radius: 12px; overflow: hidden;
+          }
+          h2, h3 { color: #F0F5FF !important; letter-spacing: -.02em; }
+          [data-testid="stCaptionContainer"] { color: #8FA2C0; }
+          @media (max-width: 720px) { .empty-panel { grid-template-columns: 1fr; } }
           footer { visibility: hidden; }
         </style>
         """,

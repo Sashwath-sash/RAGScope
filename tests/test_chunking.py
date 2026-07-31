@@ -32,6 +32,12 @@ def test_removes_a_pdf_footnote_marker_attached_to_a_sentence() -> None:
     )
 
 
+def test_turns_markdown_headings_into_sentence_boundaries() -> None:
+    text = "# Eclipse science\n## Safe observation\nThe Moon casts a shadow."
+
+    assert normalize_text(text) == "Eclipse science. Safe observation. The Moon casts a shadow."
+
+
 def test_creates_overlapping_chunks() -> None:
     document = extract_document("notes.txt", _numbered_words(100).encode())
     config = ChunkConfig(size=40, overlap=10, min_tail_words=5)

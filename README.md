@@ -1,37 +1,35 @@
-# RAGScope
+# CiteLens
 
-RAGScope is a local, observable RAG workbench. It answers questions with
-page-level citations and also exposes the retrieval pipeline so keyword,
-semantic, hybrid, and reranked results can be compared instead of trusted
-blindly.
+**Evidence-first document intelligence.**
 
-## What makes it different
+CiteLens answers questions from PDFs, text files, and Markdown documents with
+the passages behind each answer kept visible and traceable. It is built for
+work where a fluent answer alone is not enough: engineering specifications,
+runbooks and SOPs, research reports, policy documents, and internal knowledge
+bases.
 
-- PDF, TXT, and Markdown ingestion with page metadata
-- Unicode and PDF-ligature normalization
-- sentence-aware chunks that can preserve sentences across page boundaries
-- BM25 keyword retrieval
-- local BGE embeddings through ONNX/FastEmbed
-- Reciprocal Rank Fusion for hybrid retrieval
-- candidate over-fetching, overlap deduplication, and local cross-encoder reranking
-- grounded answers with validated `[1]`, `[2]` source markers
-- deterministic evidence synthesis when a local LLM is unavailable
-- separate **Ask** and **Compare** interfaces
-- Hit@K, Precision@K, Recall@K, MRR, nDCG, latency, citation validity, and
-  citation coverage diagnostics
+## Why CiteLens instead of a normal LLM?
 
-No API key is required.
+A general LLM can produce a plausible answer. CiteLens makes that answer
+auditable.
 
-## Architecture
+- retrieves evidence before generation instead of treating the whole document as a prompt
+- attaches page-level source markers to factual claims
+- refuses when the selected evidence does not support the question
+- exposes the evidence, ranks, scores, latency, and citation diagnostics
+- measures retrieval with Hit@K, Precision@K, Recall@K, MRR, and nDCG
+
+Documents are extracted and retrieved locally. Gemini receives only the
+question and a small set of retrieved passages to synthesize the final answer;
+the full document is not uploaded by CiteLens.
+
+## How it works
 
 ```text
 PDF / TXT / Markdown
         |
         v
-validated extraction + Unicode normalization
-        |
-        v
-sentence-aware, page-tracked chunks
+page-aware extraction + sentence-aware chunks
         |
         +-------------------+
         |                   |
@@ -40,90 +38,84 @@ sentence-aware, page-tracked chunks
         |                   |
         +------ RRF --------+
                  |
-        over-fetch + deduplicate
+     deduplicate + cross-encoder rerank
                  |
                  v
-       cross-encoder reranking
-                 |
-                 v
-       grounded answer + citations
+       Gemini answer + checked citations
 ```
 
-## Local setup
+## Product surfaces
+
+### Answer
+
+Ask a document a question and receive a concise, cited response. Open the
+supporting passages to inspect exactly what informed it.
+
+### Retrieval audit
+
+Compare keyword, vector, and hybrid retrieval for the same query. A known
+evidence phrase can label relevant passages for formal retrieval metrics. This
+evaluates retrieval—not whether a user-written expected answer is correct.
+
+## Stack
+
+- Streamlit interface
+- PyMuPDF extraction with page metadata
+- FastEmbed BGE embeddings and local cosine similarity
+- BM25 keyword retrieval
+- Reciprocal Rank Fusion, deduplication, and cross-encoder reranking
+- Gemini Flash for grounded answer synthesis
+- pytest and Ruff for validation
+
+## Run locally
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev]"
+Copy-Item .env.example .env.local
+```
+
+Create a Gemini key in [Google AI Studio](https://aistudio.google.com/apikey),
+then add it to `.env.local`:
+
+```env
+GEMINI_API_KEY=your_key_here
+GEMINI_MODEL=gemini-flash-latest
+```
+
+Start the app:
+
+```powershell
 python -m streamlit run app.py
 ```
 
-The embedding and reranking models download once into the ignored
-`.model_cache/` folder. Document embeddings are cached there by content hash,
-so reopening an unchanged document is much faster and later runs can work
-offline.
+The local embedding and reranking models download once into `.model_cache/`.
+Embeddings are cached by document content, so reopening an unchanged file is
+faster.
 
-## Optional local LLM
-
-RAGScope tries a local Ollama model first and automatically falls back to a
-deterministic evidence synthesizer when Ollama is unavailable.
-
-```powershell
-ollama pull qwen2.5:1.5b
-ollama serve
-```
-
-The fallback remains grounded and cited, but Ollama produces a more natural
-explanation.
-
-## Two workspaces
-
-### Ask
-
-The normal product experience:
-
-1. upload a document;
-2. ask a question;
-3. receive one concise cited answer;
-4. expand the supporting evidence and technical trace.
-
-### Compare
-
-The engineering/evaluation experience:
-
-1. run keyword, vector, and reranked hybrid retrieval on the same query;
-2. inspect top passages and component scores;
-3. optionally label evidence with a known phrase;
-4. compare formal retrieval metrics.
-
-## Tests
+## Quality checks
 
 ```powershell
 pytest
 ruff check .
 ```
 
-The tests cover validation, extraction, natural chunking, retrieval, fusion,
-reranking, caching, metrics, citation validation, fallback generation, and the
-Streamlit entry point.
-
-## Project structure
+## Project layout
 
 ```text
-app.py                  # Ask and Compare Streamlit workspaces
-ragscope/
+app.py                  # Streamlit product interface
+ragscope/               # retrieval and grounding engine
   chunking.py           # normalization and sentence-aware chunks
-  evaluation.py         # deterministic retrieval metrics
-  generation.py         # Ollama, fallback synthesis, citation validation
-  ingestion.py          # file validation and page-aware extraction
-  models.py             # immutable document and chunk structures
+  evaluation.py         # retrieval metrics
+  generation.py         # Gemini generation and citation validation
+  ingestion.py          # page-aware file extraction
   retrieval.py          # BM25, vectors, RRF, deduplication, reranking
-  workbench.py          # comparison orchestration
+  workbench.py          # retrieval audit orchestration
 samples/
-  ragscope_handbook.md
+  citelens_field_guide.md
 tests/
 docs/
 ```
 
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the design decisions and
-failure handling.
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for design and failure-handling details.

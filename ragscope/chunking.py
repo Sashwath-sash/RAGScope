@@ -12,6 +12,7 @@ _BROKEN_HYPHEN = re.compile(r"(?<=\w)-\s*\n\s*(?=\w)")
 _FOOTNOTE_AT_SENTENCE_END = re.compile(
     r"(?<=[A-Za-z])([.!?])\d{1,2}[ \t]*\n[ \t]*(?=[A-Z])"
 )
+_MARKDOWN_HEADING = re.compile(r"(?m)^[ \t]{0,3}#{1,6}[ \t]+(.+?)[ \t]*$")
 _NUMBERED_HEADING = re.compile(
     r"(?m)^[ \t]*(\d+(?:\.\d+)+)[ \t]*\n[ \t]*([^\n.!?]{3,100})[ \t]*(?=\n|$)"
 )
@@ -46,6 +47,10 @@ def normalize_text(text: str) -> str:
     compatible = compatible.replace("\u00a0", " ")
     dehyphenated = _BROKEN_HYPHEN.sub("", compatible)
     dehyphenated = _FOOTNOTE_AT_SENTENCE_END.sub(r"\1 ", dehyphenated)
+    dehyphenated = _MARKDOWN_HEADING.sub(
+        lambda match: f"{match.group(1).rstrip('.!?') }.",
+        dehyphenated,
+    )
     dehyphenated = _NUMBERED_HEADING.sub(
         lambda match: f"{match.group(1)} {match.group(2).strip()}.",
         dehyphenated,

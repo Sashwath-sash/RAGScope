@@ -1,4 +1,4 @@
-"""RAGScope's document processing and retrieval toolkit."""
+"""CiteLens document processing and retrieval toolkit."""
 
 from ragscope.chunking import ChunkConfig, chunk_document, normalize_text
 from ragscope.evaluation import (
@@ -10,7 +10,6 @@ from ragscope.evaluation import (
 from ragscope.generation import (
     GroundedAnswer,
     GroundedAnswerService,
-    OllamaAnswerProvider,
 )
 from ragscope.ingestion import (
     EmptyDocumentError,
@@ -40,7 +39,6 @@ __all__ = [
     "IngestedDocument",
     "LocalCrossEncoderReranker",
     "LocalEmbeddingProvider",
-    "OllamaAnswerProvider",
     "PageText",
     "RetrievalEngine",
     "RetrievalMethod",

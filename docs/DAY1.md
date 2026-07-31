@@ -1,6 +1,6 @@
 # Day 1 engineering notes
 
-Day 1 builds and tests the retrieval half of RAGScope. It deliberately stops
+Day 1 builds and tests the retrieval half of CiteLens. It deliberately stops
 before language-model answer generation so each layer can be inspected and
 committed independently.
 
@@ -45,11 +45,11 @@ comparable.
 - **MRR:** reciprocal rank of the first relevant result.
 - **nDCG@K:** ranking quality when several chunks may be relevant.
 
-The interface uses an expected evidence phrase to construct a transparent
+The interface uses a known relevant evidence phrase to construct a transparent
 ground-truth set. This is suitable for interactive inspection without claiming
 that an LLM-created label is objective ground truth.
 
-## Run the workbench
+## Run CiteLens
 
 ```powershell
 .\.venv\Scripts\python.exe -m streamlit run app.py

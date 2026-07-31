@@ -1,8 +1,8 @@
-# RAGScope architecture
+# CiteLens architecture
 
 ## Design goal
 
-RAGScope separates retrieval quality from answer quality. A fluent answer is
+CiteLens separates retrieval quality from answer quality. A fluent answer is
 not proof that the right evidence was found, so every run retains source
 passages, component scores, ranks, timing, and citations.
 
@@ -37,13 +37,14 @@ the engine returns the RRF order and records an actionable diagnostic.
 
 ## Generation and citations
 
-Ollama is an optional local generation backend. The prompt requires evidence-
-only answers and numbered source markers. Generated citations are checked
-against the actual evidence list; an uncited or invalid answer is rejected.
+Gemini Flash receives the question and only the selected evidence passages. The
+prompt requires evidence-only answers and numbered source markers. Generated
+citations are checked against the actual evidence list; an uncited or invalid
+answer is rejected.
 
-When Ollama is absent, a deterministic fallback extracts diverse, relevant
-sentences from the reranked evidence. This makes the application usable without
-pretending that an unavailable LLM succeeded.
+When Gemini is unavailable, a deterministic fallback extracts diverse, relevant
+sentences from the reranked evidence. The interface identifies this fallback so
+it never appears that an LLM generated the response.
 
 ## Evaluation
 
@@ -63,15 +64,15 @@ Answer trace quality:
 - refusal state
 - source count
 
-An expected evidence phrase is an explicit human label, not an LLM-generated
-ground truth. It is kept in Compare mode so normal users are not asked to
-provide evaluation data.
+A known relevant evidence phrase is an explicit human label, not an
+LLM-generated ground truth or expected answer. It is kept in Retrieval audit so
+normal document questions are not conflated with evaluation data.
 
 ## Failure boundaries
 
 - Keyword search remains usable if local models cannot load.
 - Vector failures do not hide keyword results in Compare mode.
 - Reranker failure falls back to RRF.
-- Ollama failure falls back to deterministic grounded synthesis.
+- Gemini failure falls back to deterministic grounded synthesis.
 - Empty evidence produces an explicit refusal.
 - Secrets and model caches are excluded from Git.

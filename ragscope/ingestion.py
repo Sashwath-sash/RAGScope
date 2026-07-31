@@ -1,4 +1,4 @@
-"""Validated, page-aware ingestion for RAGScope source documents."""
+"""Validated, page-aware ingestion for CiteLens source documents."""
 
 from __future__ import annotations
 
