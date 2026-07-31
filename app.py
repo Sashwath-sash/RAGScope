@@ -519,6 +519,22 @@ def _inject_styles() -> None:
             background: radial-gradient(circle at 82% 0%, #182A4A 0, #0A1020 32rem, #070B14 100%);
             color: #E8EDF7;
           }
+          [data-testid="stAppViewContainer"], [data-testid="stMain"] {
+            background: transparent;
+            color: #E8EDF7;
+          }
+          [data-testid="stHeader"] {
+            background: #0A1020 !important;
+            border-bottom: 1px solid rgba(157, 181, 220, .12);
+          }
+          [data-testid="stHeader"] *, [data-testid="stToolbar"] *,
+          [data-testid="stHeaderActionElements"] * {
+            color: #DDE7F8 !important;
+          }
+          [data-testid="stHeader"] button:hover,
+          [data-testid="stToolbar"] button:hover {
+            background: rgba(99, 212, 255, .12) !important;
+          }
           .block-container { max-width: 1180px; padding-top: 2.2rem; padding-bottom: 4rem; }
           .hero { max-width: 900px; padding: .8rem 0 2.4rem; }
           .brand-line {
@@ -571,6 +587,15 @@ def _inject_styles() -> None:
           [data-testid="stMetricLabel"] { color: #91A4C3 !important; }
           [data-testid="stMetricValue"] { color: #EFF6FF !important; }
           [data-testid="stRadio"] label p { color: #C8D6EC !important; }
+          [data-testid="stRadio"] [data-testid="stMarkdownContainer"] p,
+          [data-testid="stSlider"] [data-testid="stMarkdownContainer"] p,
+          [data-testid="stFileUploader"] [data-testid="stMarkdownContainer"] p {
+            color: #C8D6EC !important;
+          }
+          [data-testid="stSlider"] [data-testid="stThumbValue"],
+          [data-testid="stSlider"] [data-testid="stTickBar"] {
+            color: #DDE7F8 !important;
+          }
           [data-testid="stSidebar"] {
             background: #0A1020; border-right: 1px solid rgba(157, 181, 220, .12);
           }
@@ -601,6 +626,10 @@ def _inject_styles() -> None:
           }
           h2, h3 { color: #F0F5FF !important; letter-spacing: -.02em; }
           [data-testid="stCaptionContainer"] { color: #8FA2C0; }
+          [data-testid="stMarkdownContainer"] p,
+          [data-testid="stMarkdownContainer"] li {
+            color: #C8D6EC;
+          }
           @media (max-width: 720px) { .empty-panel { grid-template-columns: 1fr; } }
           footer { visibility: hidden; }
         </style>
