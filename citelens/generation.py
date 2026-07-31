@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from time import perf_counter
 from typing import Protocol
 
-from ragscope.retrieval import RetrievalResult, tokenize
+from citelens.retrieval import RetrievalResult, tokenize
 
 _CITATION = re.compile(r"\[(\d+)]")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")

@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-from ragscope.models import IngestedDocument, PageText
+from citelens.models import IngestedDocument, PageText
 
 MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024
 SUPPORTED_SUFFIXES = {".pdf", ".txt", ".md"}

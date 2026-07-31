@@ -2,15 +2,15 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from ragscope.chunking import chunk_document
-from ragscope.generation import (
+from citelens.chunking import chunk_document
+from citelens.generation import (
     AnswerGenerationError,
     ExtractiveAnswerProvider,
     GeminiAnswerProvider,
     GroundedAnswerService,
 )
-from ragscope.ingestion import extract_document
-from ragscope.retrieval import RetrievalResult
+from citelens.ingestion import extract_document
+from citelens.retrieval import RetrievalResult
 
 
 def _evidence() -> tuple[RetrievalResult, ...]:

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from ragscope.ingestion import (
+from citelens.ingestion import (
     EmptyDocumentError,
     ExtractionError,
     IngestionError,
@@ -12,12 +12,12 @@ from ragscope.ingestion import (
 
 
 def test_extracts_utf8_text_and_sanitizes_filename() -> None:
-    document = extract_document("../unsafe/notes.txt", b"\xef\xbb\xbfHello, RAGScope!")
+    document = extract_document("../unsafe/notes.txt", b"\xef\xbb\xbfHello, CiteLens!")
 
     assert document.name == "notes.txt"
     assert document.media_type == "text/plain"
     assert document.pages[0].page_number == 1
-    assert document.pages[0].text == "Hello, RAGScope!"
+    assert document.pages[0].text == "Hello, CiteLens!"
     assert len(document.document_id) == 64
 
 

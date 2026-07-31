@@ -6,7 +6,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-from ragscope.models import Chunk, IngestedDocument
+from citelens.models import Chunk, IngestedDocument
 
 _BROKEN_HYPHEN = re.compile(r"(?<=\w)-\s*\n\s*(?=\w)")
 _FOOTNOTE_AT_SENTENCE_END = re.compile(

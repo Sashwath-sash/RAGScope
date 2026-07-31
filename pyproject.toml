@@ -26,7 +26,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["ragscope"]
+packages = ["citelens"]
 
 [tool.pytest.ini_options]
 addopts = "-q"

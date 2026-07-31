@@ -1,25 +1,25 @@
 """CiteLens document processing and retrieval toolkit."""
 
-from ragscope.chunking import ChunkConfig, chunk_document, normalize_text
-from ragscope.evaluation import (
+from citelens.chunking import ChunkConfig, chunk_document, normalize_text
+from citelens.evaluation import (
     EvaluationCase,
     RetrievalMetrics,
     aggregate_metrics,
     evaluate_results,
 )
-from ragscope.generation import (
+from citelens.generation import (
     GroundedAnswer,
     GroundedAnswerService,
 )
-from ragscope.ingestion import (
+from citelens.ingestion import (
     EmptyDocumentError,
     ExtractionError,
     UnsupportedFileTypeError,
     extract_document,
     extract_path,
 )
-from ragscope.models import Chunk, IngestedDocument, PageText
-from ragscope.retrieval import (
+from citelens.models import Chunk, IngestedDocument, PageText
+from citelens.retrieval import (
     LocalCrossEncoderReranker,
     LocalEmbeddingProvider,
     RetrievalEngine,

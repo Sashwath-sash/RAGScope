@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import pytest
 
-from ragscope.chunking import chunk_document
-from ragscope.evaluation import aggregate_metrics, evaluate_results
-from ragscope.ingestion import extract_document
-from ragscope.retrieval import RetrievalResult
+from citelens.chunking import chunk_document
+from citelens.evaluation import aggregate_metrics, evaluate_results
+from citelens.ingestion import extract_document
+from citelens.retrieval import RetrievalResult
 
 
 def _ranked_results():

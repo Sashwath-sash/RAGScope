@@ -9,21 +9,21 @@ import pandas as pd
 import streamlit as st
 from dotenv import load_dotenv
 
-from ragscope.chunking import ChunkConfig, chunk_document
-from ragscope.generation import (
+from citelens.chunking import ChunkConfig, chunk_document
+from citelens.generation import (
     GeminiAnswerProvider,
     GroundedAnswer,
     GroundedAnswerService,
 )
-from ragscope.ingestion import IngestionError, extract_document
-from ragscope.retrieval import (
+from citelens.ingestion import IngestionError, extract_document
+from citelens.retrieval import (
     LocalCrossEncoderReranker,
     LocalEmbeddingProvider,
     RetrievalEngine,
     RetrievalMethod,
     RetrievalResult,
 )
-from ragscope.workbench import (
+from citelens.workbench import (
     MethodComparison,
     compare_retrieval_methods,
     find_relevant_chunk_ids,

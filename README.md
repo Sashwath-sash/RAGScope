@@ -105,7 +105,7 @@ ruff check .
 
 ```text
 app.py                  # Streamlit product interface
-ragscope/               # retrieval and grounding engine
+citelens/               # retrieval and grounding engine
   chunking.py           # normalization and sentence-aware chunks
   evaluation.py         # retrieval metrics
   generation.py         # Gemini generation and citation validation

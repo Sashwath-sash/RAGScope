@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from ragscope.evaluation import RetrievalMetrics, evaluate_results
-from ragscope.models import Chunk
-from ragscope.retrieval import (
+from citelens.evaluation import RetrievalMetrics, evaluate_results
+from citelens.models import Chunk
+from citelens.retrieval import (
     RetrievalEngine,
     RetrievalError,
     RetrievalMethod,

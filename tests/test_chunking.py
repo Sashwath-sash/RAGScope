@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from ragscope.chunking import ChunkConfig, chunk_document, normalize_text
-from ragscope.ingestion import extract_document
+from citelens.chunking import ChunkConfig, chunk_document, normalize_text
+from citelens.ingestion import extract_document
 
 
 def _numbered_words(count: int) -> str:

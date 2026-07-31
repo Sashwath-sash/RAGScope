@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import numpy as np
 
-from ragscope.chunking import ChunkConfig, chunk_document
-from ragscope.ingestion import extract_document
-from ragscope.retrieval import RetrievalEngine, RetrievalMethod
-from ragscope.workbench import (
+from citelens.chunking import ChunkConfig, chunk_document
+from citelens.ingestion import extract_document
+from citelens.retrieval import RetrievalEngine, RetrievalMethod
+from citelens.workbench import (
     _safe_error_message,
     compare_retrieval_methods,
     find_relevant_chunk_ids,
