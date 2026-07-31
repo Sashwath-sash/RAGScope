@@ -14,7 +14,7 @@ from typing import Any, Protocol
 import numpy as np
 from rank_bm25 import BM25Okapi
 
-from ragscope.models import Chunk
+from citelens.models import Chunk
 
 DEFAULT_EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 _TOKEN_PATTERN = re.compile(r"\b\w+\b", flags=re.UNICODE)

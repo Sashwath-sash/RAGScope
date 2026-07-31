@@ -1,7 +1,7 @@
 # Day 2 engineering notes
 
-Day 2 turns the retrieval comparison prototype into a complete local RAG
-workbench.
+Day 2 turns the retrieval comparison prototype into CiteLens: an evidence-first
+document intelligence application.
 
 ## Delivered
 
@@ -9,7 +9,7 @@ workbench.
 - normalized PDF ligatures and preserved sentences across page breaks
 - added hybrid candidate over-fetching and overlap deduplication
 - added a local cross-encoder reranker with RRF fallback
-- added optional Ollama generation
+- added Gemini-backed grounded generation
 - added deterministic grounded answer fallback
 - validated every generated citation against real evidence
 - separated the user-facing Ask flow from the engineering Compare flow

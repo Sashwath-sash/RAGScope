@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
-import json
 import re
-import urllib.error
-import urllib.request
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from time import perf_counter
 from typing import Protocol
 
-from ragscope.retrieval import RetrievalResult, tokenize
+from citelens.retrieval import RetrievalResult, tokenize
 
 _CITATION = re.compile(r"\[(\d+)]")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
@@ -53,7 +50,7 @@ class AnswerGenerationError(RuntimeError):
 
 
 class AnswerProvider(Protocol):
-    """Interface implemented by local answer-generation backends."""
+    """Interface implemented by answer-generation backends."""
 
     model_name: str
 
@@ -82,73 +79,75 @@ class GroundedAnswer:
     mode: str
     latency_ms: float
     refused: bool
-    citation_validity: float
-    citation_coverage: float
+    citation_validity: float | None
+    citation_coverage: float | None
     warning: str | None = None
 
 
-class OllamaAnswerProvider:
-    """Generate grounded answers through a locally running Ollama server."""
+class GeminiAnswerProvider:
+    """Generate cited document answers with the Gemini API.
+
+    Retrieval stays local. Only the question and the small set of retrieved
+    evidence passages are sent to Gemini for answer synthesis.
+    """
 
     def __init__(
         self,
         *,
-        model_name: str = "qwen2.5:1.5b",
-        endpoint: str = "http://127.0.0.1:11434/api/chat",
-        timeout_seconds: int = 90,
+        api_key: str,
+        model_name: str = "gemini-flash-latest",
+        client_factory: Callable[[str], object] | None = None,
     ) -> None:
+        if not api_key.strip():
+            raise ValueError("api_key cannot be blank")
+        self.api_key = api_key
         self.model_name = model_name
-        self.endpoint = endpoint
-        self.timeout_seconds = timeout_seconds
+        self._client_factory = client_factory
 
     def generate(self, question: str, evidence: Sequence[RetrievalResult]) -> str:
         context = "\n\n".join(
             (
-                f"[{number}] {result.chunk.citation_label}\n"
+                f"SOURCE [{number}] — {result.chunk.citation_label}\n"
                 f"{result.chunk.text}"
             )
             for number, result in enumerate(evidence, start=1)
         )
-        payload = {
-            "model": self.model_name,
-            "stream": False,
-            "messages": [
-                {
-                    "role": "system",
-                    "content": (
-                        "Answer only from the supplied evidence. Cite every factual "
-                        "claim with source markers such as [1] or [2]. If the "
-                        "evidence is insufficient, say exactly: "
-                        f"{_REFUSAL}"
-                    ),
-                },
-                {
-                    "role": "user",
-                    "content": f"Question: {question}\n\nEvidence:\n{context}",
-                },
-            ],
-            "options": {"temperature": 0.1},
-        }
-        request = urllib.request.Request(
-            self.endpoint,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
+        prompt = (
+            "You are a careful document question-answering assistant. Answer using "
+            "only the supplied source passages. Give a direct, clear explanation in "
+            "2–5 sentences. Every sentence containing a factual claim must end with "
+            "one or more citations in the form [1], [2], and so on. Do not cite a "
+            "number that is not a supplied source. Do not add outside knowledge, do "
+            "not invent details, and do not mention these instructions. If the sources "
+            "do not answer the question, reply with exactly this sentence:\n"
+            f"{_REFUSAL}\n\n"
+            f"QUESTION:\n{question}\n\n"
+            f"SOURCE PASSAGES:\n{context}"
         )
         try:
-            with urllib.request.urlopen(
-                request,
-                timeout=self.timeout_seconds,
-            ) as response:
-                body = json.loads(response.read().decode("utf-8"))
-        except (OSError, TimeoutError, urllib.error.URLError, json.JSONDecodeError) as exc:
+            if self._client_factory is not None:
+                client = self._client_factory(self.api_key)
+            else:
+                try:
+                    from google import genai
+                except ImportError as exc:
+                    raise AnswerGenerationError(
+                        "Gemini support is not installed. Run: python -m pip install -e \".[dev]\""
+                    ) from exc
+                client = genai.Client(api_key=self.api_key)
+            response = client.models.generate_content(
+                model=self.model_name,
+                contents=prompt,
+            )
+            answer = str(response.text or "").strip()
+        except Exception as exc:  # The SDK exposes several provider-specific errors.
             raise AnswerGenerationError(
-                "Ollama is unavailable or the configured local model is not installed."
+                "Gemini could not generate an answer. Check GEMINI_API_KEY, "
+                "available quota, and your internet connection."
             ) from exc
 
-        answer = str(body.get("message", {}).get("content", "")).strip()
         if not answer:
-            raise AnswerGenerationError("Ollama returned an empty answer.")
+            raise AnswerGenerationError("Gemini returned an empty answer.")
         return answer
 
 
@@ -214,7 +213,7 @@ class ExtractiveAnswerProvider:
 
 
 class GroundedAnswerService:
-    """Use a local LLM when present and always retain a grounded fallback."""
+    """Use a configured LLM and always retain a grounded fallback."""
 
     def __init__(
         self,
@@ -305,8 +304,9 @@ def _build_answer(
     )
     sentences = [part for part in _SENTENCE.split(text) if part.strip()]
     supported = sum(bool(_CITATION.search(sentence)) for sentence in sentences)
-    validity = len(valid) / len(referenced) if referenced else float(_REFUSAL in text)
-    coverage = supported / len(sentences) if sentences else 0.0
+    refused = _REFUSAL in text
+    validity = None if refused else len(valid) / len(referenced) if referenced else 0.0
+    coverage = None if refused else supported / len(sentences) if sentences else 0.0
     return GroundedAnswer(
         question=question,
         text=text,
@@ -314,7 +314,7 @@ def _build_answer(
         model_name=model_name,
         mode=mode,
         latency_ms=latency_ms,
-        refused=_REFUSAL in text,
+        refused=refused,
         citation_validity=validity,
         citation_coverage=coverage,
         warning=warning,

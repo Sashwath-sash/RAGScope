@@ -7,7 +7,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from statistics import fmean
 
-from ragscope.retrieval import RetrievalResult
+from citelens.retrieval import RetrievalResult
 
 
 @dataclass(frozen=True, slots=True)

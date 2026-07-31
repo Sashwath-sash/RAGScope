@@ -2,14 +2,15 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from ragscope.chunking import chunk_document
-from ragscope.generation import (
+from citelens.chunking import chunk_document
+from citelens.generation import (
     AnswerGenerationError,
     ExtractiveAnswerProvider,
+    GeminiAnswerProvider,
     GroundedAnswerService,
 )
-from ragscope.ingestion import extract_document
-from ragscope.retrieval import RetrievalResult
+from citelens.ingestion import extract_document
+from citelens.retrieval import RetrievalResult
 
 
 def _evidence() -> tuple[RetrievalResult, ...]:
@@ -43,6 +44,18 @@ class InvalidProvider:
         raise AnswerGenerationError("local model unavailable")
 
 
+class FakeGeminiClient:
+    def __init__(self) -> None:
+        self.model_name = ""
+        self.prompt = ""
+        self.models = self
+
+    def generate_content(self, *, model, contents):
+        self.model_name = model
+        self.prompt = contents
+        return type("Response", (), {"text": "A cited answer [1]."})()
+
+
 def test_accepts_grounded_local_model_answer() -> None:
     answer = GroundedAnswerService(primary=ValidProvider()).answer(
         "What is the paradox?",
@@ -72,6 +85,8 @@ def test_refuses_when_no_evidence_exists() -> None:
 
     assert answer.refused
     assert answer.citations == ()
+    assert answer.citation_validity is None
+    assert answer.citation_coverage is None
 
 
 def test_extractive_provider_is_deterministic() -> None:
@@ -81,3 +96,18 @@ def test_extractive_provider_is_deterministic() -> None:
         "Explain paradox",
         _evidence(),
     )
+
+
+def test_gemini_provider_sends_only_question_and_retrieved_evidence() -> None:
+    client = FakeGeminiClient()
+    provider = GeminiAnswerProvider(
+        api_key="test-key",
+        client_factory=lambda api_key: client,
+    )
+
+    answer = provider.generate("What is the paradox?", _evidence()[:1])
+
+    assert answer == "A cited answer [1]."
+    assert client.model_name == "gemini-flash-latest"
+    assert "QUESTION:\nWhat is the paradox?" in client.prompt
+    assert "SOURCE [1]" in client.prompt

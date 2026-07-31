@@ -1,11 +1,11 @@
-# RAGScope Product Handbook
+# CiteLens Field Guide
 
 ## Purpose
 
-RAGScope is an observable retrieval workbench. It helps engineers compare the
-evidence returned by different search strategies before a language model
-generates an answer. The project treats retrieval quality as a measurable
-engineering problem rather than hiding it behind a chat interface.
+CiteLens is evidence-first document intelligence. It finds the passages that
+support an answer before a language model writes it, then keeps the evidence
+available for inspection. Retrieval quality is a measurable engineering
+problem, not a black-box chat experience.
 
 ## Document processing
 
@@ -34,9 +34,9 @@ cosine scores, which have different numerical scales.
 
 ## Evaluation
 
-RAGScope calculates Hit Rate at K, Precision at K, Recall at K, Mean Reciprocal
+CiteLens calculates Hit Rate at K, Precision at K, Recall at K, Mean Reciprocal
 Rank, and normalized Discounted Cumulative Gain. A user supplies a short phrase
-from the expected evidence, and chunks containing that phrase become the
+from known supporting evidence, and chunks containing that phrase become the
 ground-truth set for the current comparison.
 
 Hit Rate checks whether any correct evidence appears in the top results.
@@ -52,5 +52,5 @@ Vector and hybrid failures are isolated so they do not erase successful keyword
 results. Blank questions, unsupported documents, zero-length embedding vectors,
 and malformed embedding responses are rejected with explicit errors.
 
-Day 2 adds grounded answer generation, citation validation, insufficient-
-evidence handling, a prepared evaluation dataset, and final deployment.
+CiteLens adds grounded answer generation, citation validation, insufficient-
+evidence handling, and a retrieval audit workspace.

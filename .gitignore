@@ -20,6 +20,7 @@ data/uploads/
 # Local Codex workspace folders
 outputs/
 work/
+tmp/
 
 # Editor and operating-system files
 .idea/

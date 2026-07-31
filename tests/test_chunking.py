@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from ragscope.chunking import ChunkConfig, chunk_document, normalize_text
-from ragscope.ingestion import extract_document
+from citelens.chunking import ChunkConfig, chunk_document, normalize_text
+from citelens.ingestion import extract_document
 
 
 def _numbered_words(count: int) -> str:
@@ -30,6 +30,12 @@ def test_removes_a_pdf_footnote_marker_attached_to_a_sentence() -> None:
     assert normalize_text(text) == (
         "The assumption is necessary. Both positions remain possible."
     )
+
+
+def test_turns_markdown_headings_into_sentence_boundaries() -> None:
+    text = "# Eclipse science\n## Safe observation\nThe Moon casts a shadow."
+
+    assert normalize_text(text) == "Eclipse science. Safe observation. The Moon casts a shadow."
 
 
 def test_creates_overlapping_chunks() -> None:

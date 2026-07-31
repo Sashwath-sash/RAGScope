@@ -3,9 +3,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from ragscope.chunking import ChunkConfig, chunk_document
-from ragscope.ingestion import extract_document
-from ragscope.retrieval import (
+from citelens.chunking import ChunkConfig, chunk_document
+from citelens.ingestion import extract_document
+from citelens.retrieval import (
     LocalCrossEncoderReranker,
     LocalEmbeddingProvider,
     RetrievalEngine,
